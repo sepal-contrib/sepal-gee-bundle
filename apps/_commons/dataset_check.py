@@ -80,9 +80,11 @@ def _iso_date_age_days(iso: str, today: datetime | None = None) -> int:
 
 
 def _asset_exists(ee: Any, asset_id: str) -> bool:
-    """Return ``True`` if any of ``ImageCollection`` / ``Image`` / ``FeatureCollection``
-    can resolve the asset id.  Tries each constructor in turn — EE assets can be
-    raster collections, single rasters, or vector collections (HydroSHEDS).
+    """Return ``True`` if the asset id resolves as a collection, image or table.
+
+    Tries ``ImageCollection``, ``Image`` and ``FeatureCollection`` in turn: EE
+    assets can be raster collections, single rasters, or vector collections
+    (HydroSHEDS).
     """
     for ctor_name in ("ImageCollection", "Image", "FeatureCollection"):
         ctor = getattr(ee, ctor_name, None)
@@ -106,12 +108,14 @@ def _probe_version_pattern(ee: Any, d: DatasetDescriptor) -> CheckResult:
         return CheckResult(d.key, STATUS_ERROR, pinned, message="missing pinned.year")
 
     latest = dict(pinned)
-    # Try year+1 (with minor reset to a high-water-mark) and minor+1.
     for _ in range(VERSION_PATTERN_FORWARD_STEPS):
         candidates: list[dict[str, Any]] = []
         if "minor" in latest:
-            candidates.append({**latest, "minor": int(latest["minor"]) + 1})
-            candidates.append({**latest, "year": int(latest["year"]) + 1, "minor": 12})
+            # Hansen bumps the minor on every release, and the year with it on
+            # the yearly one (2024_v1_12 -> 2025_v1_13).
+            minor = int(latest["minor"]) + 1
+            candidates.append({**latest, "minor": minor})
+            candidates.append({**latest, "year": int(latest["year"]) + 1, "minor": minor})
         else:
             candidates.append({**latest, "year": int(latest["year"]) + 1})
 
@@ -189,7 +193,9 @@ def _probe_static(ee: Any, d: DatasetDescriptor, today: datetime | None = None) 
     # Templated static (e.g. HydroSHEDS hybas_{level}) — pick a canonical level for liveness.
     probe_id = asset.replace("{level}", "8") if "{level}" in asset else asset
     if not _asset_exists(ee, probe_id):
-        return CheckResult(d.key, STATUS_ERROR, dict(d.pinned), message=f"asset not found: {probe_id}")
+        return CheckResult(
+            d.key, STATUS_ERROR, dict(d.pinned), message=f"asset not found: {probe_id}"
+        )
 
     age = _iso_date_age_days(d.last_reviewed, today=today)
     if age > STALE_REVIEW_THRESHOLD_DAYS:
@@ -224,7 +230,11 @@ def check_registry(
     for d in registry:
         probe = PROBES.get(d.probe)
         if probe is None:
-            results.append(CheckResult(d.key, STATUS_ERROR, dict(d.pinned), message=f"unknown probe: {d.probe}"))
+            results.append(
+                CheckResult(
+                    d.key, STATUS_ERROR, dict(d.pinned), message=f"unknown probe: {d.probe}"
+                )
+            )
             continue
         try:
             if d.probe == "static":

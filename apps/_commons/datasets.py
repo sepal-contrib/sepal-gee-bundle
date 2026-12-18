@@ -168,7 +168,7 @@ def _landsat_platform(
     descriptor = DatasetDescriptor(
         key=f"LANDSAT_{short.upper()}",
         probe="static",
-        last_reviewed="2026-04-27",
+        last_reviewed="2026-12-17",
         asset_id=_C02_SR_TEMPLATE.format(code=code),
         successor=successor,
         notes=f"Landsat {short[1:]} Collection 2 surface reflectance.",
@@ -187,7 +187,8 @@ def _landsat_platform(
 LANDSAT_PLATFORMS: dict[str, LandsatPlatform] = {
     "l4": _landsat_platform("LT04", "landsat 4", "l4", 1982, 1993, _LANDSAT_BANDS_OLD),
     "l5": _landsat_platform("LT05", "landsat 5", "l5", 1984, 2013, _LANDSAT_BANDS_OLD),
-    "l7": _landsat_platform("LE07", "landsat 7", "l7", 1999, None, _LANDSAT_BANDS_OLD),
+    # The last LE07 Collection 2 scene in Earth Engine is from 2024-01-19.
+    "l7": _landsat_platform("LE07", "landsat 7", "l7", 1999, 2024, _LANDSAT_BANDS_OLD),
     "l8": _landsat_platform(
         "LC08", "landsat 8", "l8", 2013, None, _LANDSAT_BANDS_NEW, successor="l9"
     ),
@@ -212,21 +213,21 @@ def landsat_c02_toa() -> dict[str, str]:
 SENTINEL_2_TOA = DatasetDescriptor(
     key="SENTINEL_2_TOA",
     probe="static",
-    last_reviewed="2026-04-27",
+    last_reviewed="2026-12-17",
     asset_id="COPERNICUS/S2_HARMONIZED",
 )
 
 SENTINEL_2_SR = DatasetDescriptor(
     key="SENTINEL_2_SR",
     probe="static",
-    last_reviewed="2026-04-27",
+    last_reviewed="2026-12-17",
     asset_id="COPERNICUS/S2_SR_HARMONIZED",
 )
 
 SENTINEL_2_CLOUD_PROBABILITY = DatasetDescriptor(
     key="SENTINEL_2_CLOUD_PROBABILITY",
     probe="static",
-    last_reviewed="2026-04-27",
+    last_reviewed="2026-12-17",
     asset_id="COPERNICUS/S2_CLOUD_PROBABILITY",
 )
 
@@ -272,7 +273,7 @@ ALOS_PALSAR_FNF_LAST_YEAR = max(ALOS_PALSAR_FNF.pinned["years"])
 HYDROSHEDS_BASINS = DatasetDescriptor(
     key="HYDROSHEDS_BASINS",
     probe="static",
-    last_reviewed="2026-04-27",
+    last_reviewed="2026-12-17",
     asset_id="WWF/HydroSHEDS/v1/Basins/hybas_{level}",
     notes="`{level}` is filled at call time, levels 5..12 published.",
 )
