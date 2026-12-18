@@ -18,8 +18,14 @@ from apps._commons import datasets as ds
 
 
 class FakeImageCollection:
-    def __init__(self, asset_id: str, *, exists_set: set[str], year_map: dict[str, list[int]] | None = None,
-                 index_map: dict[str, list[str]] | None = None):
+    def __init__(
+        self,
+        asset_id: str,
+        *,
+        exists_set: set[str],
+        year_map: dict[str, list[int]] | None = None,
+        index_map: dict[str, list[str]] | None = None,
+    ):
         self._id = asset_id
         self._exists = exists_set
         self._year_map = year_map or {}
@@ -106,23 +112,35 @@ def test_version_pattern_detects_minor_bump():
     assert result.latest["minor"] == 13
 
 
-def test_version_pattern_walks_year_then_minor():
+def test_version_pattern_detects_yearly_release():
+    # Hansen bumps year and minor together: 2023_v1_11, 2024_v1_12, 2025_v1_13.
     d = _hansen_descriptor()
-    next_year_default = d.resolved_id(year=2025, minor=12)
-    ee = fake_ee(exists={d.resolved_id(), next_year_default})
+    next_release = d.resolved_id(year=2025, minor=13)
+    ee = fake_ee(exists={d.resolved_id(), next_release})
     result = dc._probe_version_pattern(ee, d)
     assert result.status == dc.STATUS_NEWER
-    assert result.latest["year"] == 2025
-    assert result.latest["minor"] == 12
+    assert result.latest == {"year": 2025, "minor": 13}
+
+
+def test_version_pattern_walks_several_yearly_releases():
+    d = _hansen_descriptor()
+    ee = fake_ee(
+        exists={
+            d.resolved_id(),
+            d.resolved_id(year=2025, minor=13),
+            d.resolved_id(year=2026, minor=14),
+        }
+    )
+    result = dc._probe_version_pattern(ee, d)
+    assert result.status == dc.STATUS_NEWER
+    assert result.latest == {"year": 2026, "minor": 14}
 
 
 def test_version_pattern_caps_at_forward_steps():
     d = _hansen_descriptor()
     # Make every conceivable id exist; we shouldn't loop forever.
     ee = fake_ee()
-    ee.ImageCollection.side_effect = lambda asset: FakeImageCollection(
-        asset, exists_set={asset}
-    )
+    ee.ImageCollection.side_effect = lambda asset: FakeImageCollection(asset, exists_set={asset})
     result = dc._probe_version_pattern(ee, d)
     # Must terminate after VERSION_PATTERN_FORWARD_STEPS bumps.
     assert result.status == dc.STATUS_NEWER
@@ -266,7 +284,9 @@ def test_render_json_round_trips():
 
     results = [dc.CheckResult("A", dc.STATUS_OK, {"year": 2024})]
     data = json.loads(dc.render_json(results))
-    assert data == [{"key": "A", "status": "OK", "pinned": {"year": 2024}, "latest": None, "message": ""}]
+    assert data == [
+        {"key": "A", "status": "OK", "pinned": {"year": 2024}, "latest": None, "message": ""}
+    ]
 
 
 @pytest.mark.parametrize(
