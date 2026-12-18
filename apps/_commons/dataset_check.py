@@ -80,9 +80,11 @@ def _iso_date_age_days(iso: str, today: datetime | None = None) -> int:
 
 
 def _asset_exists(ee: Any, asset_id: str) -> bool:
-    """Return ``True`` if any of ``ImageCollection`` / ``Image`` / ``FeatureCollection``
-    can resolve the asset id.  Tries each constructor in turn — EE assets can be
-    raster collections, single rasters, or vector collections (HydroSHEDS).
+    """Return ``True`` if the asset id resolves as a collection, image or table.
+
+    Tries ``ImageCollection``, ``Image`` and ``FeatureCollection`` in turn: EE
+    assets can be raster collections, single rasters, or vector collections
+    (HydroSHEDS).
     """
     for ctor_name in ("ImageCollection", "Image", "FeatureCollection"):
         ctor = getattr(ee, ctor_name, None)
