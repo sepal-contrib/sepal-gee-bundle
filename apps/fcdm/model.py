@@ -11,6 +11,7 @@ from apps.fcdm.params import (
     DEFAULT_FILTER_THRESHOLD,
     DEFAULT_KERNEL_RADIUS,
     DEFAULT_TREECOVER,
+    FOREST_MAP_MAX_YEARS,
 )
 
 
@@ -47,3 +48,10 @@ class FcdmState:
         # Result (FcdmResult instance) and loading flag
         self.result = solara.reactive(None)
         self.loading = solara.reactive(False)
+
+    def set_forest_map(self, source: str) -> None:
+        """Switch the forest mask source, clamping the baseline year to what it covers."""
+        self.forest_map.set(source)
+        max_year = FOREST_MAP_MAX_YEARS.get(source)
+        if max_year is not None and self.forest_map_year.value > max_year:
+            self.forest_map_year.set(max_year)

@@ -4,7 +4,9 @@ from datetime import datetime as _dt
 
 from apps._commons.datasets import (
     HANSEN_GFC_ID,
+    HANSEN_GFC_MAX_LOSS_YEAR,
     JRC_TMF_ANNUAL_CHANGES_ID,
+    JRC_TMF_VERSION_YEAR,
     LANDSAT_PLATFORMS,
     SENTINEL_2_SR_ID,
     SENTINEL_2_TOA_ID,
@@ -54,8 +56,7 @@ def _landsat_entry(short: str) -> dict:
 
 
 SENSORS: dict = {
-    f"landsat {p.short[1:]}": _landsat_entry(p.short)
-    for p in LANDSAT_PLATFORMS.values()
+    f"landsat {p.short[1:]}": _landsat_entry(p.short) for p in LANDSAT_PLATFORMS.values()
 }
 SENSORS["sentinel 2"] = {
     "start": 2015,
@@ -76,7 +77,21 @@ FOREST_MAP_ITEMS = [
 ]
 
 FOREST_MAP_MIN_YEAR = 2000
-FOREST_MAP_MAX_YEAR = 2024
+# The last baseline year each source can map. GFC's loss year runs to the pinned
+# release. Roadless reads the TMF band Dec{year + 1}, and the last band is Dec{version}.
+FOREST_MAP_MAX_YEARS = {
+    "gfc": HANSEN_GFC_MAX_LOSS_YEAR,
+    "roadless": JRC_TMF_VERSION_YEAR - 1,
+}
+
+
+def forest_map_years(source: str) -> list[int]:
+    """Return the baseline years ``source`` offers, latest first (none for no_map/custom)."""
+    max_year = FOREST_MAP_MAX_YEARS.get(source)
+    if max_year is None:
+        return []
+    return list(range(max_year, FOREST_MAP_MIN_YEAR - 1, -1))
+
 
 # --- Algorithm defaults & bounds ---
 DEFAULT_TREECOVER = 70
@@ -149,6 +164,7 @@ def delta_rnbr_legend():
             items=[DiscreteEntry(label="Forest mask", color="#006600")],
         )
     )
+
 
 # Layer name constants (used by components to manage map state)
 LAYER_AOI = "AOI"

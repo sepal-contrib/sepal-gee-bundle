@@ -6,9 +6,8 @@ from pysepal.solara.components.inputs.asset_select import AssetSelectComponent
 
 from apps.fcdm.params import (
     FOREST_MAP_ITEMS,
-    FOREST_MAP_MAX_YEAR,
-    FOREST_MAP_MIN_YEAR,
     SENSOR_ITEMS,
+    forest_map_years,
 )
 
 TREECOVER_PRESETS = (10, 30, 50, 75, 80, 90)
@@ -22,7 +21,7 @@ def ForestStep(state, gee_interface=None):
     with solara.Column():
         rv.Select(
             v_model=forest_map,
-            on_v_model=state.forest_map.set,
+            on_v_model=state.set_forest_map,
             items=FOREST_MAP_ITEMS,
             label="Forest mask source",
         )
@@ -76,10 +75,7 @@ def ForestStep(state, gee_interface=None):
                 )
 
         if forest_map in ("gfc", "roadless"):
-            year_items = [
-                {"text": str(y), "value": y}
-                for y in range(FOREST_MAP_MAX_YEAR, FOREST_MAP_MIN_YEAR - 1, -1)
-            ]
+            year_items = [{"text": str(y), "value": y} for y in forest_map_years(forest_map)]
             rv.Select(
                 v_model=state.forest_map_year.value,
                 on_v_model=lambda v: state.forest_map_year.set(int(v)),
