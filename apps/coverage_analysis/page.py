@@ -32,7 +32,7 @@ Analyze satellite imagery availability and NDVI statistics over an AOI.
 ### Workflow
 
 1. Select an AOI.
-2. Pick sensors (Landsat 4/5/7/8, Sentinel-2), a date range,
+2. Pick sensors (Landsat 4/5/7/8/9, Sentinel-2), a date range,
    SR/TOA, Tier 2 option, a measure (cloud-free pixel count,
    total scene count, NDVI median or std. dev.) and whether to
    split per year, then click **Show on map**.
@@ -40,7 +40,7 @@ Analyze satellite imagery availability and NDVI statistics over an AOI.
 
 ### Datasets
 
-- Landsat C02 (``T1_L2`` for SR, ``T1_TOA`` for TOA) for L4/L5/L7/L8.
+- Landsat C02 (``T1_L2`` for SR, ``T1_TOA`` for TOA) for L4/L5/L7/L8/L9.
 - Sentinel-2 harmonized (``COPERNICUS/S2_SR_HARMONIZED`` or
   ``COPERNICUS/S2_HARMONIZED``) joined with ``COPERNICUS/S2_CLOUD_PROBABILITY``.
 """
