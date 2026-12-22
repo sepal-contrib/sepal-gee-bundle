@@ -12,7 +12,8 @@ SENSOR_COLORS: dict[str, str] = {
     "l4": "#1f4e79",  # darkest blue
     "l5": "#2e75b6",
     "l7": "#4a90d9",
-    "l8": "#6fb1e3",  # light blue
+    "l8": "#6fb1e3",
+    "l9": "#9ccaf0",  # lightest blue
     "s2": "#2ca58d",  # teal-green
 }
 
@@ -21,6 +22,7 @@ SENSOR_LABELS: dict[str, str] = {
     "l5": "Landsat 5",
     "l7": "Landsat 7",
     "l8": "Landsat 8",
+    "l9": "Landsat 9",
     "s2": "Sentinel-2",
 }
 

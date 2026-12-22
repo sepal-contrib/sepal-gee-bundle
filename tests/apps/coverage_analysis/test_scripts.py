@@ -2,6 +2,9 @@
 
 from unittest.mock import MagicMock, patch
 
+import pytest
+
+from apps.coverage_analysis.components.dashboard.theme import SENSOR_COLORS, SENSOR_LABELS
 from apps.coverage_analysis.params import (
     COUNT_BAND_SR,
     LANDSAT_C02_SR,
@@ -9,6 +12,8 @@ from apps.coverage_analysis.params import (
     MEASURE_ITEMS,
     NDVI_BANDS_SR,
     NDVI_BANDS_TOA,
+    S2_SR_ID,
+    S2_TOA_ID,
     SENSOR_ITEMS,
     STATS_ITEMS,
     TEMP_ITEMS,
@@ -22,7 +27,10 @@ from apps.coverage_analysis.scripts.collection_builder import (
     _landsat_id,
     _t2_id,
     build_asset_name,
+    build_collection,
 )
+
+OFFERED_SENSORS = [item["value"] for item in SENSOR_ITEMS]
 
 
 class TestParamsConsistency:
@@ -53,6 +61,10 @@ class TestParamsConsistency:
         for items in (SENSOR_ITEMS, MEASURE_ITEMS, STATS_ITEMS, TEMP_ITEMS):
             for item in items:
                 assert "text" in item and "value" in item
+
+    def test_dashboard_has_a_colour_and_label_for_every_offered_sensor(self):
+        assert set(SENSOR_COLORS) == set(OFFERED_SENSORS)
+        assert set(SENSOR_LABELS) == set(OFFERED_SENSORS)
 
 
 class TestCollectionBuilderHelpers:
@@ -88,6 +100,13 @@ class TestCollectionBuilderHelpers:
         )
         assert name.endswith("_TOA")
         assert "_L4_" in name
+
+    @pytest.mark.parametrize("sensor", OFFERED_SENSORS)
+    def test_asset_name_lists_every_offered_sensor(self, sensor):
+        name = build_asset_name(
+            aoi_name="aoi", start="2023-01-01", end="2023-12-31", sensors=[sensor], sr=True
+        )
+        assert f"_{sensor.upper()}_" in name
 
 
 class TestYearWindows:
@@ -147,3 +166,26 @@ class TestBuildCollection:
         # Should have constructed an ImageCollection for Landsat 8 C02 L2.
         mock_ee.ImageCollection.assert_any_call("LANDSAT/LC08/C02/T1_L2")
         assert result is not None
+
+    @pytest.mark.parametrize("sr", [True, False])
+    @pytest.mark.parametrize("sensor", OFFERED_SENSORS)
+    @patch("apps.coverage_analysis.scripts.collection_builder.ee")
+    def test_builds_every_offered_sensor(self, mock_ee, sensor, sr):
+        result = build_collection(
+            aoi=MagicMock(), start="2023-01-01", end="2023-12-31", sensors=[sensor], sr=sr
+        )
+        if sensor == "s2":
+            asset_id = S2_SR_ID if sr else S2_TOA_ID
+        else:
+            asset_id = _landsat_id(sensor, sr)
+
+        assert result is not None
+        mock_ee.ImageCollection.assert_any_call(asset_id)
+
+    @patch("apps.coverage_analysis.scripts.collection_builder.ee")
+    def test_landsat_8_and_9_are_both_merged(self, mock_ee):
+        build_collection(
+            aoi=MagicMock(), start="2023-01-01", end="2023-12-31", sensors=["l8", "l9"], sr=True
+        )
+        opened = [call.args[0] for call in mock_ee.ImageCollection.call_args_list]
+        assert opened == ["LANDSAT/LC08/C02/T1_L2", "LANDSAT/LC09/C02/T1_L2"]

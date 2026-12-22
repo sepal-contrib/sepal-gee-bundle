@@ -3,7 +3,7 @@
 Consolidates the legacy ``bfast_preanalysis.analysis`` + ``helpers.create_collection``
 into a single entry point that handles:
 
-- Landsat 4/5/7/8 C02 (SR via L2, TOA via T1_TOA), with optional Tier 2 merge.
+- Landsat 4/5/7/8/9 C02 (SR via L2, TOA via T1_TOA), with optional Tier 2 merge.
 - Sentinel-2 (SR or TOA, harmonized) joined with s2cloudless probability.
 - Per-sensor cloud masking.
 - Per-sensor NDVI addition with a common band name ``NDVI``.
@@ -32,7 +32,7 @@ from apps.coverage_analysis.scripts.cloud_masking import (
     mask_s2_simple,
 )
 
-LANDSAT_SENSORS = ("l4", "l5", "l7", "l8")
+LANDSAT_SENSORS = tuple(LANDSAT_C02_SR)
 
 
 def _landsat_id(sensor: str, sr: bool) -> str:
@@ -128,7 +128,7 @@ def build_collection(
         aoi: ``ee.FeatureCollection`` or ``ee.Geometry`` of the AOI.
         start: Inclusive start date ``YYYY-MM-DD``.
         end: Exclusive end date ``YYYY-MM-DD``.
-        sensors: Iterable of sensor codes from ``{l4, l5, l7, l8, s2}``.
+        sensors: Iterable of sensor codes from ``{l4, l5, l7, l8, l9, s2}``.
         sr: ``True`` for Surface Reflectance, ``False`` for TOA.
         include_t2: Merge Tier 2 Landsat data (ignored for S2).
 
