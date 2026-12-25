@@ -37,7 +37,7 @@ analysis period.
 
 1. Select an **Area of Interest**.
 2. Choose a **forest mask source** (Hansen GFC, JRC TMF Roadless, or none) \
-and pick one or more **sensors** (Landsat 4/5/7/8, Sentinel-2).
+and pick one or more **sensors** (Landsat 4/5/7/8/9, Sentinel-2).
 3. Set **reference** and **analysis** date ranges and the algorithm \
 parameters (adjustment kernel, DDR filter).
 4. Run the analysis and export layers to GEE asset, Google Drive or SEPAL.
