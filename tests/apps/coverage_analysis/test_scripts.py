@@ -24,6 +24,7 @@ from apps.coverage_analysis.scripts.analysis import (
     year_windows,
 )
 from apps.coverage_analysis.scripts.collection_builder import (
+    _add_ndvi,
     _landsat_id,
     _t2_id,
     build_asset_name,
@@ -135,6 +136,62 @@ class TestAnalysisTables:
         assert set(MEASURE_BAND.keys()) == set(MEASURE_REDUCER.keys())
         for measure, band in MEASURE_BAND.items():
             assert band in ("NDVI", "COUNT")
+
+
+class FakeImage:
+    """One-pixel image that evaluates the few ``ee.Image`` methods ``_add_ndvi`` calls."""
+
+    def __init__(self, bands):
+        self.bands = bands
+
+    def select(self, names):
+        return FakeImage({name: self.bands[name] for name in names})
+
+    def multiply(self, factor):
+        return FakeImage({name: value * factor for name, value in self.bands.items()})
+
+    def add(self, offset):
+        return FakeImage({name: value + offset for name, value in self.bands.items()})
+
+    def normalizedDifference(self, names):
+        a, b = (self.bands[name] for name in names)
+        # Earth Engine masks the pixel when either input is negative.
+        return FakeImage({"nd": None if min(a, b) < 0 else (a - b) / (a + b)})
+
+    def rename(self, name):
+        return FakeImage({name: next(iter(self.bands.values()))})
+
+    def addBands(self, other):
+        return FakeImage({**self.bands, **other.bands})
+
+
+class TestAddNdvi:
+    NIR, RED = 0.30, 0.03
+    EXPECTED = (NIR - RED) / (NIR + RED)
+
+    @staticmethod
+    def _ndvi(sensor, sr, nir, red):
+        nir_band, red_band = (NDVI_BANDS_SR if sr else NDVI_BANDS_TOA)[sensor]
+        return _add_ndvi(sensor, sr)(FakeImage({nir_band: nir, red_band: red})).bands["NDVI"]
+
+    @staticmethod
+    def _landsat_dn(reflectance):
+        """Integer stored in a C02 L2 band (USGS: reflectance = DN * 0.0000275 - 0.2)."""
+        return round((reflectance + 0.2) / 0.0000275)
+
+    @pytest.mark.parametrize("sensor", LANDSAT_C02_SR)
+    def test_landsat_sr_ndvi_is_computed_on_reflectance(self, sensor):
+        ndvi = self._ndvi(sensor, True, self._landsat_dn(self.NIR), self._landsat_dn(self.RED))
+        assert ndvi == pytest.approx(self.EXPECTED, abs=1e-3)
+
+    @pytest.mark.parametrize("sensor", LANDSAT_C02_TOA)
+    def test_landsat_toa_is_already_reflectance(self, sensor):
+        assert self._ndvi(sensor, False, self.NIR, self.RED) == pytest.approx(self.EXPECTED)
+
+    @pytest.mark.parametrize("sr", [True, False])
+    def test_sentinel_2_has_no_offset_to_remove(self, sr):
+        ndvi = self._ndvi("s2", sr, self.NIR * 1e4, self.RED * 1e4)
+        assert ndvi == pytest.approx(self.EXPECTED)
 
 
 class TestBuildCollection:
