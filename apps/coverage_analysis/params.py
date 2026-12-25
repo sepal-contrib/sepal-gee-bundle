@@ -56,6 +56,10 @@ S2_SR_ID = SENTINEL_2_SR_ID
 S2_TOA_ID = SENTINEL_2_TOA_ID
 S2_CLOUD_PROB_ID = SENTINEL_2_CLOUD_PROBABILITY_ID
 
+# Landsat C02 L2 stores reflectance as integers: reflectance = DN * scale + offset.
+LANDSAT_SR_SCALE = 0.0000275
+LANDSAT_SR_OFFSET = -0.2
+
 # Per-sensor NIR/Red band names to compute NDVI (depends on SR/TOA).
 # For C02 L2, SR bands are prefixed with SR_B*.
 NDVI_BANDS_SR: dict[str, tuple[str, str]] = {

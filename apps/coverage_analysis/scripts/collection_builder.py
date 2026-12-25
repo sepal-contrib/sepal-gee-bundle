@@ -20,6 +20,8 @@ from apps.coverage_analysis.params import (
     COUNT_BAND_TOA,
     LANDSAT_C02_SR,
     LANDSAT_C02_TOA,
+    LANDSAT_SR_OFFSET,
+    LANDSAT_SR_SCALE,
     NDVI_BANDS_SR,
     NDVI_BANDS_TOA,
     S2_CLOUD_PROB_ID,
@@ -48,9 +50,15 @@ def _t2_id(t1_id: str) -> str:
 
 def _add_ndvi(sensor: str, sr: bool):
     nir, red = (NDVI_BANDS_SR if sr else NDVI_BANDS_TOA)[sensor]
+    rescale = sr and sensor in LANDSAT_SENSORS
 
     def _fn(img: ee.Image) -> ee.Image:
-        return img.addBands(img.normalizedDifference([nir, red]).rename("NDVI"))
+        bands = img.select([nir, red])
+        if rescale:
+            # The offset doesn't cancel out in the ratio, so raw integers give a wrong NDVI.
+            # Negative reflectance (dark water) is masked by normalizedDifference.
+            bands = bands.multiply(LANDSAT_SR_SCALE).add(LANDSAT_SR_OFFSET)
+        return img.addBands(bands.normalizedDifference([nir, red]).rename("NDVI"))
 
     return _fn
 
