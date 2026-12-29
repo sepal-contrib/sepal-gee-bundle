@@ -1,3 +1,13 @@
+## 0.4.2 (2026-12-29)
+
+### Fix
+
+- **coverage_analysis**: keep years without images in annual results
+- **coverage_analysis**: compute Landsat SR NDVI on scaled reflectance
+- **coverage_analysis**: include Landsat 9 in the collection
+- **fcdm**: cap the forest mask baseline year per source
+- **dataset-check**: detect the next yearly Hansen release
+
 ## 0.4.1 (2026-12-08)
 
 ### Fix
