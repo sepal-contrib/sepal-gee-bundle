@@ -21,6 +21,9 @@ from apps.coverage_analysis.params import (
 from apps.coverage_analysis.scripts.analysis import (
     MEASURE_BAND,
     MEASURE_REDUCER,
+    MEASURE_TYPE,
+    build_export_image,
+    compose_measure,
     year_windows,
 )
 from apps.coverage_analysis.scripts.collection_builder import (
@@ -133,7 +136,7 @@ class TestYearWindows:
 
 class TestAnalysisTables:
     def test_measure_band_and_reducer_parity(self):
-        assert set(MEASURE_BAND.keys()) == set(MEASURE_REDUCER.keys())
+        assert set(MEASURE_BAND) == set(MEASURE_REDUCER) == set(MEASURE_TYPE)
         for measure, band in MEASURE_BAND.items():
             assert band in ("NDVI", "COUNT")
 
@@ -163,6 +166,80 @@ class FakeImage:
 
     def addBands(self, other):
         return FakeImage({**self.bands, **other.bands})
+
+
+class FakeBands:
+    """Band names of an ``ee.Image``, through the methods the reductions call."""
+
+    def __init__(self, names):
+        self.names = names
+
+    def rename(self, name):
+        # Earth Engine doesn't raise when it renames an image that has no bands.
+        return FakeBands([name] if self.names else [])
+
+    def addBands(self, other, overwrite=False):
+        kept = [n for n in self.names if not (overwrite and n in other.names)]
+        return FakeBands(kept + other.names)
+
+    def cast(self, types):
+        assert list(types) == self.names
+        return self
+
+    def updateMask(self, _mask):
+        return self
+
+    def clip(self, _geometry):
+        return self
+
+
+class FakeCollection:
+    """Dated images; reducing none of them gives an image without bands, as in Earth Engine."""
+
+    def __init__(self, dates):
+        self.dates = dates
+
+    def select(self, _band):
+        return self
+
+    def map(self, _fn):
+        return self
+
+    def filterDate(self, start, end):
+        return FakeCollection([d for d in self.dates if start <= d < end])
+
+    def reduce(self, _reducer):
+        return FakeBands(["reduced"] if self.dates else [])
+
+
+class TestYearsWithoutImages:
+    """Landsat 8 starts in 2013, so a 2012-2014 range has a year without images."""
+
+    PERIOD = ("2012-01-01", "2014-12-31")
+
+    @pytest.fixture(autouse=True)
+    def _fake_ee(self):
+        with patch("apps.coverage_analysis.scripts.analysis.ee") as mock_ee:
+            mock_ee.Image.constant.side_effect = lambda _value: FakeBands(["constant"])
+            yield
+
+    @pytest.fixture
+    def landsat_8(self):
+        return FakeCollection(["2013-06-01", "2014-06-01"])
+
+    @pytest.mark.parametrize("measure", MEASURE_BAND)
+    def test_annual_layers_all_have_a_band(self, landsat_8, measure):
+        image, names = compose_measure(
+            landsat_8, measure, *self.PERIOD, aoi=MagicMock(), annual=True
+        )
+        assert names == [f"{measure}_{year}" for year in (2012, 2013, 2014)]
+        assert image.names == names
+
+    def test_annual_export_keeps_the_empty_year(self, landsat_8):
+        image = build_export_image(
+            landsat_8, ["count"], ["annual_exp"], *self.PERIOD, aoi=MagicMock()
+        )
+        assert image.names == ["pixel_count_2012", "pixel_count_2013", "pixel_count_2014"]
 
 
 class TestAddNdvi:

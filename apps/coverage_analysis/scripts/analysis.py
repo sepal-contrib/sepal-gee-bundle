@@ -25,6 +25,14 @@ MEASURE_REDUCER = {
     "ndvi_stdDev": lambda: ee.Reducer.stdDev(),
 }
 
+# Pixel type each reducer returns, so a year without images matches the others.
+MEASURE_TYPE = {
+    "pixel_count": "uint32",
+    "pixel_count_all": "uint32",
+    "ndvi_median": "float",
+    "ndvi_stdDev": "double",
+}
+
 
 def _parse_date(value: str) -> datetime:
     return datetime.strptime(value, "%Y-%m-%d")
@@ -73,7 +81,7 @@ def reduce_measure(
     """Reduce a collection for a single measure + period.
 
     Returns a one-band clipped image whose band is named
-    ``{measure}_{band_suffix}``.
+    ``{measure}_{band_suffix}``, fully masked if the period has no images.
     """
     if measure not in MEASURE_REDUCER:
         raise ValueError(f"Unknown measure: {measure!r}")
@@ -88,7 +96,12 @@ def reduce_measure(
         sub = sub.map(_unmask_1)
 
     name = f"{measure}_{band_suffix}"
-    return sub.reduce(reducer).rename(name).clip(aoi.geometry())
+    reduced = sub.reduce(reducer).rename(name)
+
+    # An empty collection reduces to an image without bands. Start from a masked
+    # band, which the reduced one replaces when it exists.
+    masked = ee.Image.constant(0).rename(name).cast({name: MEASURE_TYPE[measure]}).updateMask(0)
+    return masked.addBands(reduced, overwrite=True).clip(aoi.geometry())
 
 
 def compose_measure(
