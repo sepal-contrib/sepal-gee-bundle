@@ -27,6 +27,7 @@ AOI_OUTLINE_KEY = "tmf_aoi_outline"
 @dataclass(frozen=True, slots=True)
 class VisualizeRequest:
     aoi_fc: object  # ee.FeatureCollection
+    aoi_name: str
     tmf_type: str
     year_start: int
     year_end: int
@@ -66,7 +67,7 @@ def ParamsStep(state, sepal_map, gee_interface, legend_data=None, legend_visible
             request.year_start,
             request.year_end,
         )
-        return image
+        return image, request
 
     def _sync_viz():
         state.loading.value = viz_task.pending
@@ -76,9 +77,11 @@ def ParamsStep(state, sepal_map, gee_interface, legend_data=None, legend_visible
             notifications.error(f"Visualization failed: {viz_task.exception}")
             return
         if viz_task.finished and viz_task.value is not None:
-            state.result_image.value = viz_task.value
+            image, request = viz_task.value
+            state.result_request.value = request
+            state.result_image.value = image
             if legend_data is not None:
-                tmf = state.tmf_type.value
+                tmf = request.tmf_type
                 if tmf == "CHG":
                     legend_data.set(asdict(change_legend()))
                 elif tmf == "TRANS":
@@ -88,8 +91,8 @@ def ParamsStep(state, sepal_map, gee_interface, legend_data=None, legend_visible
                         asdict(
                             year_legend(
                                 tmf,
-                                state.year_start.value,
-                                state.year_end.value,
+                                request.year_start,
+                                request.year_end,
                             )
                         )
                     )
@@ -112,15 +115,18 @@ def ParamsStep(state, sepal_map, gee_interface, legend_data=None, legend_visible
         cancel_reason.current = None
         state.loading.value = True
         state.result_image.value = None
+        state.result_request.value = None
         state.stats_rows.set([])
         if legend_visible is not None:
             legend_visible.set(False)
+        whole_period = state.tmf_type.value == "TRANS"
         viz_task(
             VisualizeRequest(
                 aoi_fc=state.aoi.value.feature_collection,
+                aoi_name=getattr(state.aoi.value, "name", None) or "aoi",
                 tmf_type=state.tmf_type.value,
-                year_start=state.year_start.value,
-                year_end=state.year_end.value,
+                year_start=TMF_MIN_YEAR if whole_period else state.year_start.value,
+                year_end=TMF_MAX_YEAR if whole_period else state.year_end.value,
             )
         )
 

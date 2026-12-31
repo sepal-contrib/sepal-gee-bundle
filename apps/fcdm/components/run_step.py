@@ -121,7 +121,7 @@ def RunStep(state, sepal_map, gee_interface, legend_visible=None):
                 DELTA_NBR_VIS,
                 LAYER_DELTA_RNBR,
             )
-            return result
+            return result, request
 
     def _sync_run():
         state.loading.value = run_task.pending
@@ -131,7 +131,9 @@ def RunStep(state, sepal_map, gee_interface, legend_visible=None):
             notifications.error(f"FCDM failed: {run_task.exception}")
             return
         if run_task.finished and run_task.value is not None:
-            state.result.value = run_task.value
+            result, request = run_task.value
+            state.result_request.value = request
+            state.result.value = result
             if legend_visible is not None:
                 legend_visible.set(True)
             notifications.success("Delta-rNBR layer added to map")
@@ -149,6 +151,7 @@ def RunStep(state, sepal_map, gee_interface, legend_visible=None):
         cancel_ref.current = None
         state.loading.value = True
         state.result.value = None
+        state.result_request.value = None
         if legend_visible is not None:
             legend_visible.set(False)
         # Translate the UI "custom" sentinel into the asset id so the pipeline's
@@ -182,12 +185,12 @@ def RunStep(state, sepal_map, gee_interface, legend_visible=None):
     # --- Export sources (only available once a result exists) ---
     export_sources: tuple[ExportSource, ...] = ()
     result = state.result.value
-    if result is not None and state.aoi.value is not None:
-        aoi_fc = state.aoi.value.feature_collection
-        region = aoi_fc.geometry()
+    request = state.result_request.value
+    if result is not None and request is not None:
+        region = request.aoi_fc.geometry()
         prefix = (
-            f"fcdm_{state.reference_start.value[:4]}-{state.reference_end.value[:4]}"
-            f"_{state.analysis_start.value[:4]}-{state.analysis_end.value[:4]}"
+            f"fcdm_{request.reference_start[:4]}-{request.reference_end[:4]}"
+            f"_{request.analysis_start[:4]}-{request.analysis_end[:4]}"
         )
 
         delta_rnbr_export_vis = {
@@ -198,7 +201,7 @@ def RunStep(state, sepal_map, gee_interface, legend_visible=None):
             "max": DELTA_NBR_VIS["max"],
             "palette": DELTA_NBR_VIS["palette"],
         }
-        forest_mask_raw_vis = viz_forest_mask(state.forest_map.value)
+        forest_mask_raw_vis = viz_forest_mask(request.forest_map)
         forest_mask_export_vis = {
             "name": "forest_mask",
             "type": "continuous",

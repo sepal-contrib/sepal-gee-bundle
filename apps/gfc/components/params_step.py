@@ -55,7 +55,7 @@ def ParamsStep(state, sepal_map, gee_interface, legend_data=None, legend_visible
             )
 
         logger.info("GFC visualization loaded: %s", GFC_LAYER_KEY)
-        return gfc_image
+        return gfc_image, request
 
     def _sync_viz():
         state.loading.value = viz_task.pending
@@ -65,7 +65,9 @@ def ParamsStep(state, sepal_map, gee_interface, legend_data=None, legend_visible
             notifications.error(f"Visualization failed: {viz_task.exception}")
             return
         if viz_task.finished and viz_task.value is not None:
-            state.result_image.value = viz_task.value
+            image, request = viz_task.value
+            state.result_request.value = request
+            state.result_image.value = image
             if legend_data is not None:
                 legend_data.set(asdict(GFC_LEGEND))
             if legend_visible is not None:
@@ -84,6 +86,8 @@ def ParamsStep(state, sepal_map, gee_interface, legend_data=None, legend_visible
         cancel_reason.current = None
         state.loading.value = True
         state.result_image.value = None
+        state.result_request.value = None
+        state.stats_rows.set([])
         if legend_visible is not None:
             legend_visible.set(False)
         viz_task(

@@ -25,13 +25,11 @@ def ResultsStep(state, sepal_map, gee_interface, legend_visible=None):
 
     # --- Export sources ---
     export_sources: tuple[ExportSource, ...] = ()
-    if state.result_image.value is not None and state.aoi.value is not None:
+    request = state.result_request.value
+    if state.result_image.value is not None and request is not None:
         result_image = state.result_image.value
-        aoi_fc = state.aoi.value.feature_collection
-        treecover = state.treecover.value
-        year_start = state.year_start.value
-        year_end = state.year_end.value
-        default_name = f"gfc_{treecover}_{year_start}_{year_end}"
+        aoi_fc = request.aoi_fc
+        default_name = f"gfc_{request.treecover}_{request.year_start}_{request.year_end}"
 
         export_sources = (
             ExportSource(

@@ -18,5 +18,6 @@ class TmfSepalState:
 
         # Outputs
         self.result_image = solara.reactive(None)
+        self.result_request = solara.reactive(None)  # inputs result_image was built from
         self.loading = solara.reactive(False)
         self.stats_rows = solara.reactive([])

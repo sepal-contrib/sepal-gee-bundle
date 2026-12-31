@@ -57,6 +57,7 @@ def _valid_date(value: str | None) -> bool:
 @dataclass(frozen=True, slots=True)
 class VisualizeRequest:
     aoi_fc: object
+    aoi_name: str
     measure: str
     start: str
     end: str
@@ -95,6 +96,7 @@ def VisualizeStep(
             if size == 0:
                 raise ValueError("No images in the selected period.")
 
+            state.result_request.value = request
             state.collection.value = coll
 
             task.step(f"Composing {size} images")
@@ -130,7 +132,7 @@ def VisualizeStep(
             len(band_names),
             size,
         )
-        return image, band_names
+        return image, band_names, request
 
     def _sync_viz():
         state.loading.value = viz_task.pending
@@ -140,12 +142,12 @@ def VisualizeStep(
             notifications.error(f"Visualization failed: {viz_task.exception}")
             return
         if viz_task.finished and viz_task.value is not None:
-            image, bands = viz_task.value
+            image, bands, request = viz_task.value
             state.result_image.value = image
             state.result_band_names.value = list(bands)
             if legend_data is not None:
-                vis = _vis_for(state.measure.value, bool(state.annual.value))
-                label = _MEASURE_LABELS.get(state.measure.value, state.measure.value)
+                vis = _vis_for(request.measure, request.annual)
+                label = _MEASURE_LABELS.get(request.measure, request.measure)
                 legend = LegendData(
                     gradients=[
                         GradientEntry(
@@ -182,6 +184,7 @@ def VisualizeStep(
             return
         cancel_reason.current = None
         state.collection.value = None
+        state.result_request.value = None
         state.result_image.value = None
         state.result_band_names.value = []
         if legend_visible is not None:
@@ -189,6 +192,7 @@ def VisualizeStep(
         viz_task(
             VisualizeRequest(
                 aoi_fc=state.aoi.value.feature_collection,
+                aoi_name=getattr(state.aoi.value, "name", None) or "aoi",
                 measure=state.measure.value,
                 start=state.start_date.value,
                 end=state.end_date.value,

@@ -11,12 +11,13 @@ from pysepal.solara.notifications import use_notifications
 from apps.gfc.scripts import compute_area_stats, parse_area_stats
 
 from .dashboard import LossTrend, OverallPie, SummaryCard
+from .params_step import VisualizeRequest
 
 
 @dataclass(frozen=True, slots=True)
 class StatsRequest:
     result_image: object  # ee.Image
-    aoi_fc: object  # ee.FeatureCollection
+    layer: VisualizeRequest
 
 
 def _csv_bytes(rows: list[dict]) -> bytes:
@@ -37,10 +38,10 @@ def DashboardStep(state, gee_interface, legend_visible=None, sepal_map=None):
     async def compute_task(request: StatsRequest):
         with notifications.track("Computing area statistics", total_steps=2) as task:
             task.step("Running reduceRegion on GEE")
-            stats_obj = compute_area_stats(request.result_image, request.aoi_fc)
+            stats_obj = compute_area_stats(request.result_image, request.layer.aoi_fc)
             raw = await gee_interface.get_info_async(stats_obj)
             task.step("Parsing results")
-            return parse_area_stats(raw)
+            return parse_area_stats(raw), request.layer
 
     def _sync_compute():
         if compute_task.pending or compute_task.cancelled:
@@ -49,10 +50,12 @@ def DashboardStep(state, gee_interface, legend_visible=None, sepal_map=None):
             notifications.error(f"Statistics failed: {compute_task.exception}")
             return
         if compute_task.finished and compute_task.value is not None:
-            state.stats_rows.set(compute_task.value)
-            notifications.success(
-                f"Area statistics computed ({len(compute_task.value)} classes)"
-            )
+            rows, computed_layer = compute_task.value
+            # The layer can be replaced while its statistics are still running.
+            if computed_layer != state.result_request.value:
+                return
+            state.stats_rows.set(rows)
+            notifications.success(f"Area statistics computed ({len(rows)} classes)")
             open_dialog.set(True)
 
     solara.use_effect(
@@ -61,7 +64,7 @@ def DashboardStep(state, gee_interface, legend_visible=None, sepal_map=None):
     )
 
     def _start_compute():
-        if state.result_image.value is None or state.aoi.value is None:
+        if state.result_image.value is None or state.result_request.value is None:
             notifications.warning("Run visualization first.")
             return
         compute_cancel.current = None
@@ -69,7 +72,7 @@ def DashboardStep(state, gee_interface, legend_visible=None, sepal_map=None):
         compute_task(
             StatsRequest(
                 result_image=state.result_image.value,
-                aoi_fc=state.aoi.value.feature_collection,
+                layer=state.result_request.value,
             )
         )
 
@@ -128,13 +131,16 @@ def DashboardStep(state, gee_interface, legend_visible=None, sepal_map=None):
 @solara.component
 def _DashboardContent(state):
     rows = state.stats_rows.value or []
+    request = state.result_request.value
+    if request is None:
+        return
 
     with rv.Container(fluid=True, class_="pa-0"):
         SummaryCard(
             rows=rows,
-            treecover=state.treecover.value,
-            year_start=state.year_start.value,
-            year_end=state.year_end.value,
+            treecover=request.treecover,
+            year_start=request.year_start,
+            year_end=request.year_end,
         )
 
         with rv.Row(dense=True, class_="mb-2"):

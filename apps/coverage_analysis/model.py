@@ -33,6 +33,7 @@ class CoverageState:
 
         # Results
         self.collection = solara.reactive(None)  # ee.ImageCollection
+        self.result_request = solara.reactive(None)  # inputs collection was built from
         self.result_image = solara.reactive(None)  # ee.Image (last visualized composite)
         self.result_band_names = solara.reactive([])
         self.loading = solara.reactive(False)
