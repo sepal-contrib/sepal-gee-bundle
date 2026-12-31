@@ -47,6 +47,7 @@ class FcdmState:
 
         # Result (FcdmResult instance) and loading flag
         self.result = solara.reactive(None)
+        self.result_request = solara.reactive(None)  # inputs result was built from
         self.loading = solara.reactive(False)
 
     def set_forest_map(self, source: str) -> None:

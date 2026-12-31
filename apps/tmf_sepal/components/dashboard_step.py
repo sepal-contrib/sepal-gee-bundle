@@ -82,14 +82,17 @@ def DashboardStep(state, legend_visible=None, sepal_map=None):
 @solara.component
 def _DashboardContent(state):
     rows = state.stats_rows.value or []
-    tmf_type = state.tmf_type.value
+    request = state.result_request.value
+    if request is None:
+        return
+    tmf_type = request.tmf_type
 
     with rv.Container(fluid=True, class_="pa-0"):
         SummaryCard(
             rows=rows,
             tmf_type=tmf_type,
-            year_start=state.year_start.value,
-            year_end=state.year_end.value,
+            year_start=request.year_start,
+            year_end=request.year_end,
         )
 
         with rv.Row(dense=True, class_="mb-2"):

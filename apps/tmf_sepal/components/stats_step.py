@@ -17,6 +17,7 @@ from pysepal.solara.notifications import use_notifications
 from apps.tmf_sepal.scripts import compute_area_stats, parse_area_stats
 
 from .dashboard_step import DashboardStep
+from .params_step import VisualizeRequest
 
 logger = logging.getLogger("sepal_gee_bundle.tmf_sepal")
 
@@ -24,9 +25,7 @@ logger = logging.getLogger("sepal_gee_bundle.tmf_sepal")
 @dataclass(frozen=True, slots=True)
 class StatsRequest:
     result_image: object  # ee.Image
-    aoi_fc: object  # ee.FeatureCollection
-    tmf_type: str
-    year_end: int
+    layer: VisualizeRequest
     scale: int
 
 
@@ -36,6 +35,7 @@ def StatsStep(state, gee_interface, legend_visible=None, sepal_map=None):
     notifications = use_notifications()
     cancel_ref = solara.use_ref(None)
     stats_rows = state.stats_rows.value
+    layer = state.result_request.value
 
     @solara.lab.use_task(dependencies=None, raise_error=False, prefer_threaded=False)
     async def compute_task(request: StatsRequest):
@@ -43,14 +43,14 @@ def StatsStep(state, gee_interface, legend_visible=None, sepal_map=None):
             task.step("Running reduceRegion on GEE")
             stats_obj = compute_area_stats(
                 request.result_image,
-                request.aoi_fc,
-                request.tmf_type,
-                request.year_end,
+                request.layer.aoi_fc,
+                request.layer.tmf_type,
+                request.layer.year_end,
                 scale=request.scale,
             )
             raw = await gee_interface.get_info_async(stats_obj)
             task.step("Parsing results")
-            return parse_area_stats(raw, request.tmf_type)
+            return parse_area_stats(raw, request.layer.tmf_type), request.layer
 
     def _sync_compute():
         if compute_task.pending or compute_task.cancelled:
@@ -59,9 +59,13 @@ def StatsStep(state, gee_interface, legend_visible=None, sepal_map=None):
             notifications.error(f"Statistics failed: {compute_task.exception}")
             return
         if compute_task.finished and compute_task.value is not None:
-            state.stats_rows.set(compute_task.value)
-            logger.info("TMF area statistics computed: %d rows", len(compute_task.value))
-            notifications.success(f"Area statistics computed ({len(compute_task.value)} classes)")
+            rows, computed_layer = compute_task.value
+            # The layer can be replaced while its statistics are still running.
+            if computed_layer != state.result_request.value:
+                return
+            state.stats_rows.set(rows)
+            logger.info("TMF area statistics computed: %d rows", len(rows))
+            notifications.success(f"Area statistics computed ({len(rows)} classes)")
 
     solara.use_effect(
         _sync_compute,
@@ -69,7 +73,7 @@ def StatsStep(state, gee_interface, legend_visible=None, sepal_map=None):
     )
 
     def _start_compute():
-        if state.result_image.value is None or state.aoi.value is None:
+        if state.result_image.value is None or state.result_request.value is None:
             notifications.warning("Visualize a TMF layer first.")
             return
         cancel_ref.current = None
@@ -77,9 +81,7 @@ def StatsStep(state, gee_interface, legend_visible=None, sepal_map=None):
         compute_task(
             StatsRequest(
                 result_image=state.result_image.value,
-                aoi_fc=state.aoi.value.feature_collection,
-                tmf_type=state.tmf_type.value,
-                year_end=state.year_end.value,
+                layer=state.result_request.value,
                 scale=state.scale.value,
             )
         )
@@ -95,8 +97,8 @@ def StatsStep(state, gee_interface, legend_visible=None, sepal_map=None):
             block=True,
         )
 
-        if stats_rows:
-            _StatsTable(stats_rows, state.tmf_type.value)
+        if stats_rows and layer is not None:
+            _StatsTable(stats_rows, layer.tmf_type)
 
         DashboardStep(state, legend_visible=legend_visible, sepal_map=sepal_map)
 
@@ -104,7 +106,7 @@ def StatsStep(state, gee_interface, legend_visible=None, sepal_map=None):
 @solara.component
 def _StatsTable(rows: list, tmf_type: str):
     """Data table of raw area numbers."""
-    col_header = "Class" if tmf_type == "CHG" else "Year"
+    col_header = "Class" if tmf_type in ("CHG", "TRANS") else "Year"
     headers = [
         {"text": col_header, "value": "label", "align": "start"},
         {"text": "Area (ha)", "value": "area_ha"},

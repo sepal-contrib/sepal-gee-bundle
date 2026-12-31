@@ -22,21 +22,21 @@ logger = logging.getLogger("sepal_gee_bundle.coverage_analysis")
 def ExportStep(state, gee_interface):
     """Export the current analysis as an EE asset, to Drive, or to SEPAL."""
     sources: tuple[ExportSource, ...] = ()
-    if state.collection.value is not None and state.aoi.value is not None:
+    request = state.result_request.value
+    if state.collection.value is not None and request is not None:
         coll = state.collection.value
-        aoi_obj = state.aoi.value
-        aoi_fc = aoi_obj.feature_collection
-        start = state.start_date.value
-        end = state.end_date.value
+        aoi_fc = request.aoi_fc
+        start = request.start
+        end = request.end
         stats_sel = list(state.stats.value)
         temps_sel = list(state.temps.value)
 
         asset_name = build_asset_name(
-            aoi_name=getattr(aoi_obj, "name", "aoi"),
+            aoi_name=request.aoi_name,
             start=start,
             end=end,
-            sensors=state.sensors.value,
-            sr=bool(state.surface_reflectance.value),
+            sensors=request.sensors,
+            sr=request.sr,
         )
 
         def _resolve(
